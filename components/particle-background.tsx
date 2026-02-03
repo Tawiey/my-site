@@ -2,6 +2,7 @@
 
 import { useRef, useMemo, useEffect } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
+import { useTheme } from "next-themes";
 import * as THREE from "three";
 
 const PARTICLE_COUNT = 220;
@@ -14,7 +15,13 @@ const COLOR_PINK = new THREE.Color(0xff8fab);
 const COLOR_MAGENTA = new THREE.Color(0xe040fb);
 const COLOR_PURPLE = new THREE.Color(0x7c4dff);
 
-function ParticleField() {
+function ParticleField({
+  opacity,
+  blending,
+}: {
+  opacity: number;
+  blending: THREE.Blending;
+}) {
   const groupRef = useRef<THREE.Group>(null);
   const mouseRef = useRef({ x: 0, y: 0 });
   const targetRef = useRef({ x: 0, y: 0 });
@@ -84,30 +91,50 @@ function ParticleField() {
           size={SPHERE_SIZE}
           vertexColors
           transparent
-          opacity={0.85}
+          opacity={opacity}
           sizeAttenuation
           depthWrite={false}
-          blending={THREE.AdditiveBlending}
+          blending={blending}
         />
       </points>
     </group>
   );
 }
 
-function Scene() {
+function Scene({
+  backgroundColor,
+  particleOpacity,
+  particleBlending,
+}: {
+  backgroundColor: string;
+  particleOpacity: number;
+  particleBlending: THREE.Blending;
+}) {
   return (
     <>
-      <color attach="background" args={["#000000"]} />
+      <color attach="background" args={[backgroundColor]} />
       <ambientLight intensity={0.4} />
       <pointLight position={[2, 2, 2]} intensity={1} />
       <pointLight position={[-2, -1, 1]} intensity={0.5} color="#ff6b35" />
       <pointLight position={[1, -2, 1]} intensity={0.5} color="#e040fb" />
-      <ParticleField />
+      <ParticleField opacity={particleOpacity} blending={particleBlending} />
     </>
   );
 }
 
+const DARK_BG = "#000000";
+const LIGHT_BG = "#fafafa";
+
 export function ParticleBackground() {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme !== "light";
+
+  const backgroundColor = isDark ? DARK_BG : LIGHT_BG;
+  const particleOpacity = isDark ? 0.85 : 0.82;
+  const particleBlending = isDark
+    ? THREE.AdditiveBlending
+    : THREE.NormalBlending;
+
   return (
     <div
       className="fixed inset-0 z-0"
@@ -119,7 +146,11 @@ export function ParticleBackground() {
         dpr={[1, 2]}
         gl={{ alpha: true, antialias: true }}
       >
-        <Scene />
+        <Scene
+          backgroundColor={backgroundColor}
+          particleOpacity={particleOpacity}
+          particleBlending={particleBlending}
+        />
       </Canvas>
     </div>
   );

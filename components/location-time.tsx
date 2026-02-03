@@ -31,11 +31,11 @@ export function LocationTime() {
 
   return (
     <div
-      className="fixed bottom-6 right-6 z-10 rounded-md border border-border/60 bg-background/80 px-4 py-3 font-mono text-sm backdrop-blur-sm"
+      className="fixed bottom-6 left-6 z-10 rounded-md border border-border/60 bg-background/80 px-4 py-3 font-mono text-sm backdrop-blur-sm text-left"
       aria-label="Based in Joburg, South Africa; local time"
     >
       <p className="text-xs text-muted-foreground">(Based in)</p>
-      <div className="mt-0.5 flex items-center gap-3">
+      <div className="mt-0.5 flex items-center gap-3 justify-start">
         <span className="font-medium text-foreground">
           Joburg, South Africa
         </span>
