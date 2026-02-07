@@ -4,27 +4,96 @@ import { useRef, useMemo, useEffect } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { useTheme } from "next-themes";
 import * as THREE from "three";
+import type { HeroRole } from "@/lib/hero-roles";
 
 const PARTICLE_COUNT = 220;
 const ARC_RADIUS = 3.2;
 const SPHERE_SIZE = 0.04;
 
-// Gradient: orange -> pink -> magenta/purple
-const COLOR_ORANGE = new THREE.Color(0xff6b35);
-const COLOR_PINK = new THREE.Color(0xff8fab);
-const COLOR_MAGENTA = new THREE.Color(0xe040fb);
-const COLOR_PURPLE = new THREE.Color(0x7c4dff);
+// Role palettes: 4 colors per role (gradient along arc). Designer: amber/yellow, Builder: blue, Creator: orange/coral
+const PALETTE_DESIGNER = [
+  new THREE.Color(0xfbbf24),
+  new THREE.Color(0xf59e0b),
+  new THREE.Color(0xeab308),
+  new THREE.Color(0xfacc15),
+];
+const PALETTE_BUILDER = [
+  new THREE.Color(0x3b82f6),
+  new THREE.Color(0x2563eb),
+  new THREE.Color(0x60a5fa),
+  new THREE.Color(0x93c5fd),
+];
+const PALETTE_CREATOR = [
+  new THREE.Color(0xff6b35),
+  new THREE.Color(0xff8fab),
+  new THREE.Color(0xfb7185),
+  new THREE.Color(0xf97316),
+];
+
+const ROLE_PALETTES: Record<HeroRole, THREE.Color[]> = {
+  designer: PALETTE_DESIGNER,
+  builder: PALETTE_BUILDER,
+  creator: PALETTE_CREATOR,
+};
+
+function fillColorsForRole(colors: Float32Array, role: HeroRole) {
+  const palette = ROLE_PALETTES[role];
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    const t = i / (PARTICLE_COUNT - 1);
+    const c = new THREE.Color();
+    if (t < 0.33) c.copy(palette[0]).lerp(palette[1], t / 0.33);
+    else if (t < 0.66) c.copy(palette[1]).lerp(palette[2], (t - 0.33) / 0.33);
+    else c.copy(palette[2]).lerp(palette[3], (t - 0.66) / 0.34);
+    colors[i * 3] = c.r;
+    colors[i * 3 + 1] = c.g;
+    colors[i * 3 + 2] = c.b;
+  }
+}
+
+const LERP_SPEED = 2; // ~500ms to converge at 60fps
 
 function ParticleField({
+  role,
+  reduceMotion,
   opacity,
   blending,
 }: {
+  role: HeroRole;
+  reduceMotion: boolean;
   opacity: number;
   blending: THREE.Blending;
 }) {
   const groupRef = useRef<THREE.Group>(null);
+  const pointsRef = useRef<THREE.Points>(null);
   const mouseRef = useRef({ x: 0, y: 0 });
   const targetRef = useRef({ x: 0, y: 0 });
+  const currentColorsRef = useRef(new Float32Array(PARTICLE_COUNT * 3));
+  const targetColorsRef = useRef(new Float32Array(PARTICLE_COUNT * 3));
+  const prevRoleRef = useRef<HeroRole>(role);
+
+  const positions = useMemo(() => {
+    const positions = new Float32Array(PARTICLE_COUNT * 3);
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      const t = i / (PARTICLE_COUNT - 1);
+      const angle = -Math.PI * 0.25 + t * Math.PI * 1.2;
+      const r = ARC_RADIUS + (Math.random() - 0.5) * 1.2;
+      const spreadX = (Math.random() - 0.3) * 1.4;
+      const spreadY = (Math.random() - 0.5) * 0.8;
+      positions[i * 3] = Math.cos(angle) * r + spreadX + 0.6;
+      positions[i * 3 + 1] = Math.sin(angle) * r * 0.55 + 0.2 + spreadY;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 2;
+    }
+    return positions;
+  }, []);
+
+  useEffect(() => {
+    fillColorsForRole(currentColorsRef.current, role);
+    fillColorsForRole(targetColorsRef.current, role);
+  }, []);
+
+  useEffect(() => {
+    fillColorsForRole(targetColorsRef.current, role);
+  }, [role]);
 
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
@@ -45,34 +114,30 @@ function ParticleField({
     g.position.y = mouseRef.current.y;
     g.rotation.y = mouseRef.current.x * 0.3;
     g.rotation.x = mouseRef.current.y * 0.2;
-  });
 
-  const { positions, colors } = useMemo(() => {
-    const positions = new Float32Array(PARTICLE_COUNT * 3);
-    const colors = new Float32Array(PARTICLE_COUNT * 3);
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      const t = i / (PARTICLE_COUNT - 1);
-      const angle = -Math.PI * 0.25 + t * Math.PI * 1.2;
-      const r = ARC_RADIUS + (Math.random() - 0.5) * 1.2;
-      const spreadX = (Math.random() - 0.3) * 1.4;
-      const spreadY = (Math.random() - 0.5) * 0.8;
-      positions[i * 3] = Math.cos(angle) * r + spreadX + 0.6;
-      positions[i * 3 + 1] = Math.sin(angle) * r * 0.55 + 0.2 + spreadY;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 2;
-      const c = new THREE.Color();
-      if (t < 0.33) c.copy(COLOR_ORANGE).lerp(COLOR_PINK, t / 0.33);
-      else if (t < 0.66) c.copy(COLOR_PINK).lerp(COLOR_MAGENTA, (t - 0.33) / 0.33);
-      else c.copy(COLOR_MAGENTA).lerp(COLOR_PURPLE, (t - 0.66) / 0.34);
-      colors[i * 3] = c.r;
-      colors[i * 3 + 1] = c.g;
-      colors[i * 3 + 2] = c.b;
+    const attr = pointsRef.current?.geometry?.attributes?.color as THREE.BufferAttribute | undefined;
+    if (!attr) return;
+    const current = currentColorsRef.current;
+    const target = targetColorsRef.current;
+    if (reduceMotion) {
+      if (prevRoleRef.current !== role) {
+        prevRoleRef.current = role;
+        current.set(target);
+        attr.needsUpdate = true;
+      }
+    } else {
+      prevRoleRef.current = role;
+      for (let i = 0; i < PARTICLE_COUNT * 3; i++) {
+        const d = target[i] - current[i];
+        current[i] += d * Math.min(delta * LERP_SPEED, 1);
+      }
+      attr.needsUpdate = true;
     }
-    return { positions, colors };
-  }, []);
+  });
 
   return (
     <group ref={groupRef}>
-      <points>
+      <points ref={pointsRef}>
         <bufferGeometry>
           <bufferAttribute
             attach="attributes-position"
@@ -82,7 +147,7 @@ function ParticleField({
           />
           <bufferAttribute
             attach="attributes-color"
-            args={[colors, 3]}
+            args={[currentColorsRef.current, 3]}
             count={PARTICLE_COUNT}
             itemSize={3}
           />
@@ -105,10 +170,14 @@ function Scene({
   backgroundColor,
   particleOpacity,
   particleBlending,
+  role,
+  reduceMotion,
 }: {
   backgroundColor: string;
   particleOpacity: number;
   particleBlending: THREE.Blending;
+  role: HeroRole;
+  reduceMotion: boolean;
 }) {
   return (
     <>
@@ -117,7 +186,12 @@ function Scene({
       <pointLight position={[2, 2, 2]} intensity={1} />
       <pointLight position={[-2, -1, 1]} intensity={0.5} color="#ff6b35" />
       <pointLight position={[1, -2, 1]} intensity={0.5} color="#e040fb" />
-      <ParticleField opacity={particleOpacity} blending={particleBlending} />
+      <ParticleField
+        role={role}
+        reduceMotion={reduceMotion}
+        opacity={particleOpacity}
+        blending={particleBlending}
+      />
     </>
   );
 }
@@ -125,7 +199,13 @@ function Scene({
 const DARK_BG = "#000000";
 const LIGHT_BG = "#fafafa";
 
-export function ParticleBackground() {
+export function ParticleBackground({
+  role = "designer",
+  reduceMotion = false,
+}: {
+  role?: HeroRole;
+  reduceMotion?: boolean;
+}) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme !== "light";
 
@@ -150,6 +230,8 @@ export function ParticleBackground() {
           backgroundColor={backgroundColor}
           particleOpacity={particleOpacity}
           particleBlending={particleBlending}
+          role={role}
+          reduceMotion={reduceMotion}
         />
       </Canvas>
     </div>

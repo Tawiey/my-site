@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import type { HeroRole } from "@/lib/hero-roles";
 
 const ParticleBackground = dynamic(
   () =>
@@ -8,6 +9,14 @@ const ParticleBackground = dynamic(
   { ssr: false }
 );
 
-export function ParticleBackgroundDynamic() {
-  return <ParticleBackground />;
+export function ParticleBackgroundDynamic({
+  role,
+  reduceMotion,
+}: {
+  role: HeroRole;
+  reduceMotion: boolean;
+}) {
+  return (
+    <ParticleBackground role={role} reduceMotion={reduceMotion} />
+  );
 }

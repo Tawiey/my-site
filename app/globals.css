@@ -119,6 +119,9 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    scroll-behavior: smooth;
+  }
   body {
     @apply bg-background text-foreground;
   }
@@ -150,4 +153,34 @@
 
 .animate-page-entrance {
   animation: page-entrance 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Gradient text: clip background to text shape (hero role word) */
+.hero-role-gradient-text {
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  color: transparent !important;
+}
+
+/* Blinking cursor after hero role word */
+@keyframes hero-cursor-blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  51%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.hero-role-cursor {
+  display: inline-block;
+  width: 0.15em;
+  height: 0.9em;
+  margin-left: 0.05em;
+  vertical-align: -0.1em;
+  background: currentColor;
+  animation: hero-cursor-blink 1s step-end infinite;
 }

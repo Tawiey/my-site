@@ -15,10 +15,14 @@ function formatTime(date: Date): string {
 }
 
 export function LocationTime() {
-  const [time, setTime] = useState(() => formatTime(new Date()));
-  const [dateTime, setDateTime] = useState(() => new Date().toISOString());
+  // Stable placeholders so server and client render the same initial markup (avoids hydration mismatch from Date).
+  const [time, setTime] = useState("–");
+  const [dateTime, setDateTime] = useState("");
 
   useEffect(() => {
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/fa138f9c-2d26-4651-995d-d39284511200',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'location-time.tsx:useEffect',message:'Mounted, starting interval',data:{hasWindow:typeof window!=='undefined'},timestamp:Date.now(),hypothesisId:'H4',runId:'post-fix'})}).catch(()=>{});
+    // #endregion
     const tick = () => {
       const now = new Date();
       setTime(formatTime(now));
@@ -43,7 +47,7 @@ export function LocationTime() {
           className="h-3 w-px shrink-0 bg-border"
           aria-hidden
         />
-        <time dateTime={dateTime} className="tabular-nums text-foreground">
+        <time dateTime={dateTime || undefined} className="tabular-nums text-foreground">
           {time}
         </time>
       </div>
